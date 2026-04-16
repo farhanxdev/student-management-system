@@ -46,6 +46,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                             Global Settings
                         </Link>
                     </div>
+                    <div className="pt-4 mt-4 border-t border-gray-700">
+                        <Link href="/admin/profile" className="block px-4 py-2 rounded hover:bg-gray-800 transition">
+                            👤 My Profile
+                        </Link>
+                    </div>
                 </nav>
 
                 <div className="p-4 border-t border-gray-800">

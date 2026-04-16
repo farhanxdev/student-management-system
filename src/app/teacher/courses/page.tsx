@@ -75,15 +75,16 @@ export default function MyCoursesPage() {
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                     <div className="flex justify-end space-x-3">
+                      {/* This link perfectly routes into the new Shared Layout Tab system! */}
                       <Link 
                         href={`/teacher/courses/${course.id}`}
-                        className="text-gray-600 hover:text-blue-600 bg-white border border-gray-300 hover:border-blue-300 px-3 py-1.5 rounded transition"
+                        className="text-gray-600 hover:text-blue-600 bg-white border border-gray-300 hover:border-blue-300 px-3 py-1.5 rounded transition shadow-sm font-bold"
                       >
-                        Roster
+                        Course Hub
                       </Link>
                       <Link 
                         href={`/teacher/attendance?courseId=${course.id}`}
-                        className="text-white bg-blue-600 hover:bg-blue-700 px-3 py-1.5 rounded shadow-sm transition"
+                        className="text-white bg-blue-600 hover:bg-blue-700 px-3 py-1.5 rounded shadow-sm transition font-bold"
                       >
                         Attendance
                       </Link>

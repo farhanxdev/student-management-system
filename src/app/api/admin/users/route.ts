@@ -20,7 +20,7 @@ export async function GET() {
 // POST: Create a new user in Firebase Auth and save their role in Firestore
 export async function POST(request: Request) {
   try {
-    const { email, password, name, role } = await request.json();
+    const { name, email, password, role, faculty, program } = await request.json();
 
     if (!email || !password || !name || !role) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
@@ -33,13 +33,22 @@ export async function POST(request: Request) {
       displayName: name,
     });
 
-    // 2. Save their role and details in the Firestore 'users' collection
-    await adminDb.collection('users').doc(userRecord.uid).set({
+    // 2. Prepare the data payload for Firestore
+    const userData: any = {
       email: userRecord.email,
       name: userRecord.displayName,
       role: role,
       createdAt: new Date().toISOString(),
-    });
+    };
+
+    // 3. ONLY add Faculty and Program if the user is a student
+    if (role === 'student') {
+      userData.faculty = faculty || 'Unassigned';
+      userData.program = program || 'Undeclared';
+    }
+
+    // 4. Save their details in the Firestore 'users' collection
+    await adminDb.collection('users').doc(userRecord.uid).set(userData);
 
     return NextResponse.json({ success: true, message: 'User created successfully' }, { status: 201 });
 

@@ -8,12 +8,26 @@ interface User {
   name: string;
   email: string;
   role: string;
+  faculty?: string; // New optional field
+  program?: string; // New optional field
 }
+
+// The Academic Structure Mapping
+const academicStructure: Record<string, string[]> = {
+  "Faculty of Computing & IT": ["BSc Software Engineering", "BSc Computer Science", "BSc Data Science", "BSc Cybersecurity"],
+  "Faculty of Business & Law": ["BBA Accounting", "BBA Finance", "BBA Marketing", "LLB Law"],
+  "Faculty of Engineering": ["BEng Mechanical", "BEng Civil", "BEng Electrical & Electronics"],
+};
 
 export default function ManageUsersPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
-  const [formData, setFormData] = useState({ name: '', email: '', password: '', role: 'student' });
+  
+  // Added faculty and program to the initial state
+  const [formData, setFormData] = useState({ 
+    name: '', email: '', password: '', role: 'student', faculty: '', program: '' 
+  });
+  
   const [message, setMessage] = useState({ text: '', type: '' });
 
   // Fetch users when the page loads
@@ -49,7 +63,8 @@ export default function ManageUsersPage() {
 
       if (res.ok) {
         setMessage({ text: 'User created successfully!', type: 'success' });
-        setFormData({ name: '', email: '', password: '', role: 'student' }); // Reset form
+        // Reset form completely including the new fields
+        setFormData({ name: '', email: '', password: '', role: 'student', faculty: '', program: '' }); 
         fetchUsers(); // Refresh the table
       } else {
         throw new Error(data.error);
@@ -60,7 +75,7 @@ export default function ManageUsersPage() {
   };
 
   return (
-    <div className="p-8 max-w-6xl mx-auto">
+    <div className="p-8 max-w-7xl mx-auto">
       <h1 className="text-3xl font-bold text-gray-800 mb-8">Manage Users</h1>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -70,7 +85,7 @@ export default function ManageUsersPage() {
           <h2 className="text-xl font-semibold mb-4 text-gray-700">Add New User</h2>
           
           {message.text && (
-            <div className={`p-3 rounded mb-4 text-sm ${message.type === 'error' ? 'bg-red-100 text-red-700' : message.type === 'success' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}`}>
+            <div className={`p-3 rounded mb-4 text-sm font-medium ${message.type === 'error' ? 'bg-red-100 text-red-700' : message.type === 'success' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}`}>
               {message.text}
             </div>
           )}
@@ -96,40 +111,89 @@ export default function ManageUsersPage() {
                 <option value="admin">Admin</option>
               </select>
             </div>
-            <button type="submit" className="w-full bg-blue-600 text-white font-bold py-2 px-4 rounded hover:bg-blue-700 transition">
+
+            {/* CONDITIONAL RENDERING: Only show Faculty and Program if role is 'student' */}
+            {formData.role === 'student' && (
+              <div className="p-4 bg-gray-50 border border-gray-200 rounded-lg space-y-4 mt-2">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">Faculty</label>
+                  <select 
+                    required 
+                    value={formData.faculty} 
+                    onChange={(e) => setFormData({ ...formData, faculty: e.target.value, program: '' })} 
+                    className="mt-1 w-full p-2 border border-gray-300 rounded focus:ring-blue-500 focus:border-blue-500"
+                  >
+                    <option value="">-- Select Faculty --</option>
+                    {Object.keys(academicStructure).map(fac => (
+                      <option key={fac} value={fac}>{fac}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">Academic Program</label>
+                  <select 
+                    required 
+                    value={formData.program} 
+                    onChange={(e) => setFormData({ ...formData, program: e.target.value })} 
+                    disabled={!formData.faculty}
+                    className="mt-1 w-full p-2 border border-gray-300 rounded focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-200 disabled:cursor-not-allowed"
+                  >
+                    <option value="">-- Select Program --</option>
+                    {formData.faculty && academicStructure[formData.faculty].map(prog => (
+                      <option key={prog} value={prog}>{prog}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
+
+            <button type="submit" className="w-full bg-blue-600 text-white font-bold py-2 px-4 rounded hover:bg-blue-700 transition mt-4">
               Create User
             </button>
           </form>
         </div>
 
         {/* Right Column: Users Data Table */}
-        <div className="lg:col-span-2 bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+        <div className="lg:col-span-2 bg-white p-6 rounded-lg shadow-sm border border-gray-200 overflow-hidden">
           <h2 className="text-xl font-semibold mb-4 text-gray-700">System Users</h2>
           
           {loading ? (
-            <p className="text-gray-500">Loading users...</p>
+            <p className="text-gray-500 animate-pulse">Loading users...</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-gray-200">
                 <thead className="bg-gray-50">
                   <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Role</th>
+                    <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Name</th>
+                    <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Email / Role</th>
+                    <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Academic Details</th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
                   {users.map((user) => (
-                    <tr key={user.id}>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{user.name || 'N/A'}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{user.email}</td>
+                    <tr key={user.id} className="hover:bg-gray-50 transition-colors">
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900">
+                        {user.name || 'N/A'}
+                      </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full 
-                          ${user.role === 'admin' ? 'bg-purple-100 text-purple-800' : 
-                            user.role === 'teacher' ? 'bg-blue-100 text-blue-800' : 
-                            'bg-green-100 text-green-800'}`}>
+                        <div className="text-gray-900 mb-1">{user.email}</div>
+                        <span className={`px-2 inline-flex text-xs leading-5 font-bold rounded-full 
+                          ${user.role === 'admin' ? 'bg-purple-100 text-purple-800 border border-purple-200' : 
+                            user.role === 'teacher' ? 'bg-blue-100 text-blue-800 border border-blue-200' : 
+                            'bg-emerald-100 text-emerald-800 border border-emerald-200'}`}>
                           {user.role}
                         </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {user.role === 'student' ? (
+                          <div className="flex flex-col">
+                            <span className="font-bold text-gray-800">{user.program || 'Undeclared'}</span>
+                            <span className="text-xs text-gray-500">{user.faculty || 'Unassigned'}</span>
+                          </div>
+                        ) : (
+                          <span className="text-gray-400 italic">N/A (Staff)</span>
+                        )}
                       </td>
                     </tr>
                   ))}

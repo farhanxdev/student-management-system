@@ -2,98 +2,155 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+// Import Recharts components
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
 
-interface DashboardStats {
-  totalStudents: number;
-  totalProfessors: number;
-  totalCourses: number;
-  totalEnrollments: number;
-}
+// Colors for our charts
+const COLORS = ['#059669', '#2563EB', '#7C3AED', '#DB2777', '#EA580C'];
 
-export default function AdminDashboard() {
-  const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [loading, setLoading] = useState(true);
+export default function AdminDashboardPage() {
+    const [stats, setStats] = useState({ users: 0, courses: 0, enrollments: 0 });
+    const [analytics, setAnalytics] = useState({ facultyData: [], revenueData: [] });
+    const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const fetchStats = async () => {
-      try {
-        const res = await fetch('/api/admin/dashboard');
-        if (res.ok) {
-          const data = await res.json();
-          setStats(data);
-        }
-      } catch (error) {
-        console.error('Failed to fetch stats:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
+    useEffect(() => {
+        const fetchDashboardData = async () => {
+            try {
+                // Fetch raw counts and the new chart analytics in parallel!
+                const [usersRes, coursesRes, analyticsRes] = await Promise.all([
+                    fetch('/api/admin/users'),
+                    fetch('/api/admin/courses'),
+                    fetch('/api/admin/analytics') // Our new route
+                ]);
 
-    fetchStats();
-  }, []);
+                if (usersRes.ok && coursesRes.ok && analyticsRes.ok) {
+                    const users = await usersRes.json();
+                    const courses = await coursesRes.json();
+                    const analyticsData = await analyticsRes.json();
 
-  return (
-    <div className="p-8 max-w-7xl mx-auto">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-800 mb-2">University Administration</h1>
-        <p className="text-gray-600">Welcome to the master control panel. Monitor academic metrics and manage system data.</p>
-      </div>
-      
-      {loading ? (
-        <div className="flex items-center justify-center h-32">
-          <p className="text-gray-500 font-medium animate-pulse">Loading university statistics...</p>
+                    setStats({
+                        users: users.length,
+                        courses: courses.length,
+                        enrollments: 0 // You can add an enrollments fetch here later if needed
+                    });
+
+                    setAnalytics(analyticsData);
+                }
+            } catch (error) {
+                console.error('Failed to fetch dashboard data', error);
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchDashboardData();
+    }, []);
+
+    // Helper to format currency in tooltips
+    const formatMoney = (value: number) => `$${value.toLocaleString()}`;
+
+    return (
+        <div className="p-8 max-w-7xl mx-auto">
+            <div className="mb-8 flex justify-between items-end">
+                <div>
+                    <h1 className="text-3xl font-bold text-gray-800 mb-2">Administrator Overview</h1>
+                    <p className="text-gray-600">Real-time system analytics and university management.</p>
+                </div>
+                <Link href="/admin/settings" className="bg-gray-800 text-white px-4 py-2 rounded shadow hover:bg-gray-700 transition font-medium text-sm">
+                    ⚙️ System Settings
+                </Link>
+            </div>
+
+            {loading ? (
+                <div className="py-12 text-center">
+                    <p className="text-gray-500 animate-pulse font-medium text-lg">Aggregating university data...</p>
+                </div>
+            ) : (
+                <>
+                    {/* Top KPI Cards */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                        <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200 border-l-4 border-l-blue-500">
+                            <p className="text-sm font-bold text-gray-500 uppercase tracking-wider mb-1">Total System Users</p>
+                            <p className="text-4xl font-extrabold text-gray-800">{stats.users}</p>
+                        </div>
+                        <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200 border-l-4 border-l-purple-500">
+                            <p className="text-sm font-bold text-gray-500 uppercase tracking-wider mb-1">Active Courses</p>
+                            <p className="text-4xl font-extrabold text-gray-800">{stats.courses}</p>
+                        </div>
+                        <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200 border-l-4 border-l-emerald-500">
+                            <p className="text-sm font-bold text-gray-500 uppercase tracking-wider mb-1">Total Revenue Collected</p>
+                            <p className="text-4xl font-extrabold text-emerald-600">
+                                {formatMoney(analytics.revenueData.reduce((sum: number, item: any) => sum + item.value, 0))}
+                            </p>
+                        </div>
+                    </div>
+
+                    {/* Data Visualization Section */}
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+
+                        {/* Bar Chart: Students per Faculty */}
+                        <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+                            <h2 className="text-lg font-bold text-gray-800 mb-6">Student Distribution by Faculty</h2>
+                            <div className="h-80 w-full">
+                                {analytics.facultyData.length > 0 ? (
+                                    <ResponsiveContainer width="100%" height="100%">
+                                        <BarChart data={analytics.facultyData} margin={{ top: 20, right: 30, left: 0, bottom: 5 }}>
+                                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
+                                            <XAxis dataKey="name" tick={{ fill: '#6B7280', fontSize: 12 }} axisLine={false} tickLine={false} />
+                                            <YAxis tick={{ fill: '#6B7280', fontSize: 12 }} axisLine={false} tickLine={false} />
+                                            <Tooltip
+                                                cursor={{ fill: '#F3F4F6' }}
+                                                contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }}
+                                            />
+                                            <Bar dataKey="students" fill="#3B82F6" radius={[4, 4, 0, 0]} barSize={40}>
+                                                {analytics.facultyData.map((entry, index) => (
+                                                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                                ))}
+                                            </Bar>
+                                        </BarChart>
+                                    </ResponsiveContainer>
+                                ) : (
+                                    <div className="h-full flex items-center justify-center text-gray-400">No student data available.</div>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Donut Chart: Revenue by Semester */}
+                        <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+                            <h2 className="text-lg font-bold text-gray-800 mb-6">Financial Revenue by Term</h2>
+                            <div className="h-80 w-full">
+                                {analytics.revenueData.length > 0 ? (
+                                    <ResponsiveContainer width="100%" height="100%">
+                                        <PieChart>
+                                            <Pie
+                                                data={analytics.revenueData}
+                                                cx="50%"
+                                                cy="50%"
+                                                innerRadius={80}
+                                                outerRadius={110}
+                                                paddingAngle={5}
+                                                dataKey="value"
+                                            >
+                                                {analytics.revenueData.map((entry, index) => (
+                                                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                                ))}
+                                            </Pie>
+                                            <Tooltip
+                                                formatter={(value: any) => formatMoney(Number(value))}
+                                                contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }}
+                                            />
+                                            <Legend verticalAlign="bottom" height={36} iconType="circle" />
+                                        </PieChart>
+                                    </ResponsiveContainer>
+                                ) : (
+                                    <div className="h-full flex items-center justify-center text-gray-400">No financial transactions recorded yet.</div>
+                                )}
+                            </div>
+                        </div>
+
+                    </div>
+                </>
+            )}
         </div>
-      ) : (
-        <>
-          {/* Top Level Metric Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
-            
-            <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200 border-l-4 border-l-blue-500">
-              <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider">Total Students</h3>
-              <p className="text-4xl font-bold text-gray-800 mt-2">{stats?.totalStudents || 0}</p>
-            </div>
-
-            <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200 border-l-4 border-l-purple-500">
-              <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider">Active Professors</h3>
-              <p className="text-4xl font-bold text-gray-800 mt-2">{stats?.totalProfessors || 0}</p>
-            </div>
-
-            <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200 border-l-4 border-l-green-500">
-              <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider">Courses Offered</h3>
-              <p className="text-4xl font-bold text-gray-800 mt-2">{stats?.totalCourses || 0}</p>
-            </div>
-
-            <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200 border-l-4 border-l-yellow-500">
-              <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider">Total Enrollments</h3>
-              <p className="text-4xl font-bold text-gray-800 mt-2">{stats?.totalEnrollments || 0}</p>
-            </div>
-
-          </div>
-
-          {/* Quick Actions Panel */}
-          <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-            <h2 className="text-xl font-bold text-gray-800 mb-6">Quick Actions</h2>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              
-              <Link href="/admin/users" className="flex items-center justify-between p-4 bg-gray-50 rounded hover:bg-blue-50 border border-gray-100 transition group">
-                <span className="font-medium text-gray-700 group-hover:text-blue-700">Add New User</span>
-                <span className="text-gray-400 group-hover:text-blue-500">→</span>
-              </Link>
-
-              <Link href="/admin/courses" className="flex items-center justify-between p-4 bg-gray-50 rounded hover:bg-green-50 border border-gray-100 transition group">
-                <span className="font-medium text-gray-700 group-hover:text-green-700">Create Course</span>
-                <span className="text-gray-400 group-hover:text-green-500">→</span>
-              </Link>
-
-              <Link href="/admin/enrollments" className="flex items-center justify-between p-4 bg-gray-50 rounded hover:bg-yellow-50 border border-gray-100 transition group">
-                <span className="font-medium text-gray-700 group-hover:text-yellow-700">Batch Enroll Student</span>
-                <span className="text-gray-400 group-hover:text-yellow-500">→</span>
-              </Link>
-
-            </div>
-          </div>
-        </>
-      )}
-    </div>
-  );
+    );
 }

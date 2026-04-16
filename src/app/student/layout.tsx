@@ -35,7 +35,13 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
                     <Link href="/student/billing" className="block px-4 py-2 rounded hover:bg-emerald-700 transition">
                         Tuition & Billing
                     </Link>
+                    <div className="pt-4 mt-4 border-t border-emerald-900/30">
+                    <Link href="/student/profile" className="block px-4 py-2 rounded hover:bg-emerald-700 transition flex items-center">
+                        <span className="mr-3">⚙️</span> Profile Settings
+                    </Link>
+                </div>
                 </nav>
+                
 
                 <div className="p-4 border-t border-emerald-800">
                     <button

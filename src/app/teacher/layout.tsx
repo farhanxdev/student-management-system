@@ -42,6 +42,12 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
                     <Link href="/teacher/grades" className="block px-4 py-2 rounded hover:bg-blue-700 transition">
                         Submit Grades
                     </Link>
+                   
+                    <div className="pt-4 mt-4 border-t border-purple-900/30">
+                        <Link href="/teacher/profile" className="block px-4 py-2 rounded hover:bg-purple-800 transition">
+                            ⚙️ Profile Settings
+                        </Link>
+                    </div>
                 </nav>
 
                 <div className="p-4 border-t border-blue-800">

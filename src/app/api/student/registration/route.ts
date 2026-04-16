@@ -3,37 +3,60 @@ import { adminDb } from '@/src/lib/firebaseAdmin'; // Adjust path if necessary
 import { cookies } from 'next/headers';
 import jwt from 'jsonwebtoken';
 
-// GET: Fetch the course catalog and the student's current enrollments
+
 export async function GET() {
   try {
     const cookieStore = await cookies();
     const token = cookieStore.get('auth-token')?.value;
     if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const secret = process.env.JWT_SECRET;
+    const secret = process.env.JWT_SECRET as string;
     if (!secret) throw new Error('JWT_SECRET is missing');
     const decoded = jwt.verify(token, secret) as { uid: string };
     const studentId = decoded.uid;
+
+    const studentDoc = await adminDb.collection('users').doc(studentId).get();
+    const studentProfile = studentDoc.exists ? studentDoc.data() : {};
 
     // Fetch all available courses
     const coursesSnap = await adminDb.collection('courses').get();
     const courses = coursesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
 
-    // Fetch this specific student's active enrollments
+    // Fetch ALL enrollments for this student (past and present)
     const enrollmentsSnap = await adminDb.collection('enrollments')
       .where('studentId', '==', studentId)
-      .where('status', '==', 'enrolled')
       .get();
     
-    // Create an array of courseIds the student is already taking
-    const enrolledCourseIds = enrollmentsSnap.docs.map(doc => doc.data().courseId);
+    // 1. Get currently enrolled IDs (to prevent double booking)
+    const enrolledCourseIds = enrollmentsSnap.docs
+      .filter(doc => doc.data().status === 'enrolled')
+      .map(doc => doc.data().courseId);
 
-    return NextResponse.json({ courses, enrolledCourseIds }, { status: 200 });
+    // 2. THE NEW PREREQUISITE LOGIC: Find courses they actually PASSED
+    const passedCourseCodes: string[] = [];
+    enrollmentsSnap.docs.forEach(doc => {
+      const data = doc.data();
+      // If they have a grade and it's NOT an F, they passed!
+      if (data.grade && data.grade !== 'F' && data.grade !== '') {
+        // Extract just the course code (e.g., extracting "CS-101" from "CS-101 - Intro to Tech")
+        const code = data.courseName.split(' - ')[0].trim();
+        passedCourseCodes.push(code);
+      }
+    });
+
+    return NextResponse.json({ 
+      courses, 
+      enrolledCourseIds,
+      passedCourseCodes, // Send the passed codes to the frontend!
+      studentProfile: { program: studentProfile?.program || 'Undeclared' }
+    }, { status: 200 });
+
   } catch (error) {
     console.error('Error fetching catalog:', error);
     return NextResponse.json({ error: 'Failed to load catalog' }, { status: 500 });
   }
 }
+
 
 // POST: Process a self-enrollment request
 export async function POST(request: Request) {

@@ -2,134 +2,124 @@
 
 import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
-import Link from 'next/link';
 
-export default function CourseRosterPage() {
-    const params = useParams();
-    const courseId = params.courseId as string;
+interface Announcement {
+  id: string;
+  title: string;
+  message: string;
+  datePosted: string;
+  professorName: string;
+}
 
-    const [students, setStudents] = useState<any[]>([]);
-    const [loading, setLoading] = useState(true);
+export default function AnnouncementsTab() {
+  const params = useParams();
+  const courseId = params.courseId as string;
 
-    // New state for the schedule form
-    const [scheduleData, setScheduleData] = useState({ meetingDays: '', meetingTime: '', location: '' });
-    const [scheduleMessage, setScheduleMessage] = useState({ text: '', type: '' });
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [newPost, setNewPost] = useState({ title: '', message: '' });
+  const [isPosting, setIsPosting] = useState(false);
+  const [message, setMessage] = useState({ text: '', type: '' });
+  const [loading, setLoading] = useState(true);
 
-    useEffect(() => {
-        const fetchStudents = async () => {
-            try {
-                const res = await fetch(`/api/teacher/enrollments?courseId=${courseId}`);
-                if (res.ok) setStudents(await res.json());
-            } catch (error) {
-                console.error('Failed to fetch students:', error);
-            } finally {
-                setLoading(false);
-            }
-        };
+  const fetchAnnouncements = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/teacher/announcements?courseId=${courseId}`);
+      if (res.ok) setAnnouncements(await res.json());
+    } catch (error) {
+      console.error('Failed to fetch announcements:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-        if (courseId) fetchStudents();
-    }, [courseId]);
+  useEffect(() => {
+    if (courseId) fetchAnnouncements();
+  }, [courseId]);
 
-    // Handle saving the schedule to the database
-    const handleUpdateSchedule = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setScheduleMessage({ text: 'Updating schedule...', type: 'info' });
+  const handlePostAnnouncement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsPosting(true);
+    setMessage({ text: 'Broadcasting to students...', type: 'info' });
 
-        try {
-            const res = await fetch('/api/teacher/courses/schedule', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ courseId, ...scheduleData }),
-            });
+    try {
+      const res = await fetch('/api/teacher/announcements', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          courseId, 
+          courseName: `Course ${courseId}`, // 🛠️ FIX: Added this line back in so Firestore doesn't get "undefined"!
+          ...newPost 
+        }),
+      });
 
-            const data = await res.json();
-            if (res.ok) {
-                setScheduleMessage({ text: data.message, type: 'success' });
-            } else {
-                throw new Error(data.error);
-            }
-        } catch (error: any) {
-            setScheduleMessage({ text: error.message, type: 'error' });
-        }
-    };
+      if (res.ok) {
+        setMessage({ text: 'Announcement broadcasted successfully!', type: 'success' });
+        setNewPost({ title: '', message: '' });
+        fetchAnnouncements(); 
+      } else {
+        throw new Error('Failed to post announcement');
+      }
+    } catch (error: any) {
+      setMessage({ text: error.message, type: 'error' });
+    } finally {
+      setIsPosting(false);
+    }
+  };
 
-    return (
-        <div className="p-8 max-w-5xl mx-auto">
-            <div className="flex justify-between items-center mb-8">
-                <div>
-                    <Link href="/teacher/courses" className="text-blue-600 hover:underline text-sm mb-2 block">
-                        &larr; Back to My Courses
-                    </Link>
-                    <h1 className="text-3xl font-bold text-gray-800">Course Management</h1>
-                </div>
+  if (loading) return <div className="py-12 text-center text-gray-500 animate-pulse font-medium">Loading classroom feed...</div>;
 
-                {/* Update this container to hold BOTH buttons side-by-side */}
-                <div className="flex gap-3">
-                    <Link href={`/teacher/courses/${courseId}/gradebook`} className="bg-purple-700 text-white px-4 py-2 rounded shadow hover:bg-purple-600 transition font-medium">
-                        Open Gradebook
-                    </Link>
-                    <Link href={`/teacher/attendance?courseId=${courseId}`} className="bg-blue-900 text-white px-4 py-2 rounded shadow hover:bg-blue-800 transition font-medium">
-                        Take Attendance
-                    </Link>
-                </div>
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      {/* Post Editor */}
+      <div className="lg:col-span-1">
+        <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+          <h2 className="text-lg font-bold text-gray-800 mb-4">Post New Message</h2>
+          
+          {message.text && (
+            <div className={`p-3 rounded mb-4 text-sm font-medium ${message.type === 'error' ? 'bg-red-100 text-red-700' : message.type === 'success' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}`}>
+              {message.text}
             </div>
+          )}
 
-            {/* --- NEW: Schedule Management Panel --- */}
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 mb-8 p-6">
-                <h2 className="text-xl font-bold text-gray-800 mb-4">Set Class Schedule</h2>
-
-                {scheduleMessage.text && (
-                    <div className={`p-3 rounded mb-4 text-sm font-medium ${scheduleMessage.type === 'error' ? 'bg-red-100 text-red-700' : scheduleMessage.type === 'success' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}`}>
-                        {scheduleMessage.text}
-                    </div>
-                )}
-
-                <form onSubmit={handleUpdateSchedule} className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Meeting Days</label>
-                        <input type="text" placeholder="e.g., Mon/Wed/Fri" value={scheduleData.meetingDays} onChange={e => setScheduleData({ ...scheduleData, meetingDays: e.target.value })} className="w-full p-2 border border-gray-300 rounded focus:ring-blue-500" required />
-                    </div>
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Meeting Time</label>
-                        <input type="text" placeholder="e.g., 10:00 AM - 11:30 AM" value={scheduleData.meetingTime} onChange={e => setScheduleData({ ...scheduleData, meetingTime: e.target.value })} className="w-full p-2 border border-gray-300 rounded focus:ring-blue-500" required />
-                    </div>
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Classroom Location</label>
-                        <input type="text" placeholder="e.g., Science Building, Room 304" value={scheduleData.location} onChange={e => setScheduleData({ ...scheduleData, location: e.target.value })} className="w-full p-2 border border-gray-300 rounded focus:ring-blue-500" required />
-                    </div>
-                    <div className="md:col-span-3 flex justify-end mt-2">
-                        <button type="submit" className="bg-gray-900 text-white font-bold py-2 px-6 rounded hover:bg-gray-800 transition">
-                            Publish Schedule
-                        </button>
-                    </div>
-                </form>
+          <form onSubmit={handlePostAnnouncement} className="space-y-4">
+            <div>
+              <label className="block text-sm font-bold text-gray-700 mb-1">Subject</label>
+              <input type="text" required placeholder="e.g., Room Change Today!" value={newPost.title} onChange={e => setNewPost({...newPost, title: e.target.value})} className="w-full p-2 border border-gray-300 rounded focus:ring-blue-500" />
             </div>
-
-            {/* Existing Roster Table */}
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-                {loading ? (
-                    <p className="p-8 text-gray-500 text-center animate-pulse">Loading student roster...</p>
-                ) : students.length === 0 ? (
-                    <p className="p-8 text-gray-500 text-center">No students are currently enrolled in this course.</p>
-                ) : (
-                    <table className="min-w-full divide-y divide-gray-200">
-                        <thead className="bg-gray-50">
-                            <tr>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Student Name</th>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Enrollment Date</th>
-                            </tr>
-                        </thead>
-                        <tbody className="bg-white divide-y divide-gray-200">
-                            {students.map((student) => (
-                                <tr key={student.id} className="hover:bg-gray-50">
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900">{student.studentName}</td>
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{new Date(student.enrolledAt).toLocaleDateString()}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                )}
+            <div>
+              <label className="block text-sm font-bold text-gray-700 mb-1">Message</label>
+              <textarea required rows={5} placeholder="Type your announcement here..." value={newPost.message} onChange={e => setNewPost({...newPost, message: e.target.value})} className="w-full p-2 border border-gray-300 rounded focus:ring-blue-500 resize-none text-sm" />
             </div>
+            <button type="submit" disabled={isPosting} className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded transition disabled:opacity-50">
+              {isPosting ? 'Broadcasting...' : 'Publish to Students'}
+            </button>
+          </form>
         </div>
-    );
+      </div>
+
+      {/* Feed Feed */}
+      <div className="lg:col-span-2 space-y-4">
+        {announcements.length === 0 ? (
+          <div className="bg-gray-50 border border-dashed border-gray-300 p-8 text-center rounded-lg">
+            <p className="text-gray-500 font-medium">No announcements have been posted yet.</p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {announcements.map((post) => (
+              <div key={post.id} className="bg-white p-5 rounded-lg shadow-sm border border-l-4 border-l-blue-500 border-gray-200">
+                <div className="flex justify-between items-start mb-2">
+                  <h3 className="font-bold text-lg text-gray-900">{post.title}</h3>
+                  <span className="text-xs font-bold text-gray-400">
+                    {new Date(post.datePosted).toLocaleDateString()} at {new Date(post.datePosted).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                  </span>
+                </div>
+                <p className="text-gray-700 text-sm whitespace-pre-wrap leading-relaxed">{post.message}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }
